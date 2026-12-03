@@ -1,0 +1,65 @@
+// Bright Classes: reads the signed-in student's Canvas through Canvas's own API and returns it.
+// This file is one JavaScript function. It runs INSIDE a Canvas page (the plugin's hidden sign-in page,
+// or Chrome for Claude's /classes skill), so it must stay self-contained.
+async () => {
+	const PAST = 21, AHEAD = 60, now = Date.now(), day = 864e5;
+	const get = async (u) => {
+		let out = [], next = u;
+		while (next) {
+			const r = await fetch(next, { headers: { Accept: "application/json" } });
+			if (!r.ok) throw new Error(`Canvas said ${r.status} for ${next}`);
+			out = out.concat(await r.json());
+			next = (r.headers.get("Link") || "").split(",").find((l) => l.includes('rel="next"'))?.match(/<([^>]+)>/)?.[1];
+		}
+		return out;
+	};
+	const text = (html) => (new DOMParser().parseFromString(html || "", "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
+	const num = (code) => Number(String(code).replace("course_", ""));
+	const iso = (t) => new Date(t).toISOString().slice(0, 10);
+	const colors = (await (await fetch("/api/v1/users/self/colors")).json()).custom_colors || {};
+	const raw = await get("/api/v1/courses?enrollment_state=active&include[]=total_scores&include[]=term&per_page=50");
+	const courses = raw.filter((c) => c.name && !c.access_restricted_by_date).map((c) => {
+		const e = (c.enrollments || []).find((x) => x.type === "student") || {};
+		return {
+			weighted: !!c.apply_assignment_group_weights, syllabus: `${location.origin}/courses/${c.id}/assignments/syllabus`,
+			id: c.id, name: c.name.replace(/^\d{4} \w+ /, "").replace(/^.*\|\s*/, ""), code: (c.course_code || "").split(":")[0].replace(/\.\d+$/, ""),
+			score: e.computed_current_score ?? null, grade: e.computed_current_grade ?? null, color: colors[`course_${c.id}`] || null, url: `${location.origin}/courses/${c.id}`,
+		};
+	});
+	const assignments = [], announcements = [], events = [], groups = [], files = [], messages = [], problems = [];
+	const tryGet = async (u, what) => { try { return await get(u); } catch (e) { problems.push(`${what}: ${e.message}`); return []; } };
+	for (const c of courses) {
+		for (const g of await tryGet(`/api/v1/courses/${c.id}/assignment_groups?include[]=assignments&include[]=submission&per_page=50`, `${c.code} grades`)) {
+			groups.push({
+				id: g.id, course: c.id, name: g.name, weight: g.group_weight || 0,
+				dropLowest: g.rules?.drop_lowest || 0, dropHighest: g.rules?.drop_highest || 0, neverDrop: g.rules?.never_drop || [],
+				assignments: (g.assignments || []).filter((a) => !a.omit_from_final_grade && a.grading_type !== "not_graded" && a.points_possible > 0)
+					.map((a) => ({ id: a.id, name: a.name, points: a.points_possible, due: a.due_at, score: a.submission?.excused || a.submission?.score < 0 ? null : a.submission?.score ?? null, excused: !!a.submission?.excused })),
+			});
+		}
+		for (const f of (await tryGet(`/api/v1/courses/${c.id}/files?sort=updated_at&order=desc&per_page=10`, `${c.code} files`)).slice(0, 10)) {
+			files.push({ id: f.id, course: c.id, name: f.display_name, updated: f.updated_at, url: `${location.origin}/courses/${c.id}/files/${f.id}` });
+		}
+		for (const a of await tryGet(`/api/v1/courses/${c.id}/assignments?include[]=submission&per_page=100`, `${c.code} assignments`)) {
+			const due = a.due_at ? Date.parse(a.due_at) : null, s = a.submission || {};
+			if (due !== null && (due < now - PAST * day || due > now + AHEAD * day)) continue;
+			if (due === null && s.workflow_state && s.workflow_state !== "unsubmitted") continue;
+			const status = s.missing ? "missing" : s.workflow_state === "graded" ? "graded" : s.submitted_at ? (s.late ? "late" : "submitted") : s.excused ? "excused" : "open";
+			assignments.push({ id: a.id, course: c.id, name: a.name, due: a.due_at, points: a.points_possible, url: a.html_url, status, score: s.score ?? null, submitted: s.submitted_at || null, online: (a.submission_types || []).some((t) => t.startsWith("online")) });
+		}
+	}
+	const codes = courses.map((c) => `context_codes[]=course_${c.id}`).join("&");
+	for (const n of await get(`/api/v1/announcements?${codes}&start_date=${iso(now - PAST * day)}&per_page=50`)) {
+		announcements.push({ id: n.id, course: num(n.context_code), title: n.title, posted: n.posted_at, url: n.html_url, text: text(n.message).slice(0, 500) });
+	}
+	for (const ev of await get(`/api/v1/calendar_events?type=event&${codes}&start_date=${iso(now)}&end_date=${iso(now + AHEAD * day)}&per_page=100`)) {
+		events.push({ id: ev.id, course: num(ev.context_code), title: ev.title, start: ev.start_at, end: ev.end_at, where: ev.location_name || "", url: ev.html_url });
+	}
+	try {
+		const r = await fetch("/api/v1/conversations?per_page=20", { headers: { Accept: "application/json" } });
+		for (const m of r.ok ? await r.json() : []) {
+			messages.push({ id: m.id, course: m.context_code ? num(m.context_code) : null, subject: m.subject || "(no subject)", from: (m.participants || []).map((p) => p.name).slice(0, 3).join(", "), date: m.last_message_at, text: (m.last_message || "").slice(0, 300), url: `${location.origin}/conversations/${m.id}`, unread: m.workflow_state === "unread" });
+		}
+	} catch (e) { problems.push(`inbox: ${e.message}`); }
+	return { version: 2, groups, files, messages, problems, synced: new Date().toISOString(), school: location.origin, courses, assignments, announcements, events };
+}
