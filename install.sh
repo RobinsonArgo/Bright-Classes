@@ -47,6 +47,13 @@ fi
 [[ -d "$VAULT" ]] || { print "Couldn't find the vault folder: $VAULT"; exit 1; }
 print "✓ Vault: $VAULT"
 
+# Bright Classes is an add-on to Argo-Link: it only runs in a vault Argo-Link set up.
+if [[ ! -f "$VAULT/.claude/scripts/install.json" && ! -f "$VAULT/.codex/scripts/install.json" && ! -f "$VAULT/.claude/argo-link.json" && ! -f "$VAULT/.codex/argo-link.json" ]]; then
+  print "Bright Classes works with Argo-Link, and this vault doesn't have it yet."
+  print "Install Argo-Link first (github.com/RobinsonArgo/Argo-Link), then run this again."
+  exit 1
+fi
+
 # 2. Obsidian rewrites its plugin list when it quits, so it has to be closed while we change it
 if [[ -z "$BC_YES" ]] && pgrep -x Obsidian >/dev/null 2>&1; then
   print "Obsidian is open. Quit it (Cmd+Q)."

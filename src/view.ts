@@ -1,3 +1,4 @@
+import { showNeedsArgoLink } from "./argo";
 import { ItemView, type WorkspaceLeaf } from "obsidian";
 import {
 	BUCKETS, agoText, dueText, hidden, isDone, shortName, upcoming,
@@ -33,6 +34,7 @@ export class ClassesView extends ItemView {
 		const el = this.contentEl, p = this.plugin, s = p.settings, data = p.data;
 		const scroll = el.querySelector(".bc-body")?.scrollTop ?? 0;
 		el.empty();
+		if (!p.linked) { showNeedsArgoLink(el, "Bright Classes", () => void p.checkLink()); return; }
 		const top = el.createDiv("bc-top");
 		top.createSpan({ cls: "bc-brand", text: "BRIGHT CLASSES" });
 		const tabs = top.createDiv("bc-tabs");

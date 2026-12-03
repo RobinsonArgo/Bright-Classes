@@ -89,3 +89,8 @@
 .bc-req { padding: 2px 0; font-size: var(--font-ui-small); }
 .bc-req.is-done { color: var(--text-muted); }
 .bc-bar-wide { width: 100%; margin: 6px 0 10px; }
+
+/* In a vault without Argo-Link */
+.argo-needed { max-width: 520px; margin: 60px auto; padding: 0 16px; text-align: center; }
+.argo-needed p { color: var(--text-muted); }
+.argo-needed-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }

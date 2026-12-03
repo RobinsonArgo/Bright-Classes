@@ -1,6 +1,6 @@
 Install Bright Classes
 
-1. Open Obsidian once so it has a vault, then quit it.
+1. Install Argo-Link first (github.com/RobinsonArgo/Argo-Link): this works only in an Argo-Link vault. Then quit Obsidian.
 
 2. Mac: press Cmd+Space, type Terminal and press Return. Paste this line and press Return:
 

@@ -7,6 +7,7 @@ import {
 import { planFrom, scheduleFrom, termFor } from "./planning";
 import { kindOf, makePlan, parseHours, toIcs, type Block, type Task } from "./planner";
 import { SignInModal, syncHidden } from "./sync";
+import { hasArgoLink } from "./argo";
 import { ClassesView, VIEW } from "./view";
 const SYNC_ASK = "Sync my classes";
 
@@ -40,8 +41,8 @@ const DEFAULTS: Settings = {
 	assignmentFolder: "output/Assignments",
 	classFolder: "wiki/Courses",
 	lessonsFolder: "output/Lessons",
-	scheduleNote: "Class Schedule.md",
-	planNote: "Four-Year Plan.md",
+	scheduleNote: "wiki/Planning/Class Schedule.md",
+	planNote: "wiki/Planning/Four-Year Plan.md",
 	emailPath: "raw/Canvas/email.json",
 	studyHours: "Mon 13:00-17:00\nTue 13:00-17:00\nWed 13:00-17:00\nThu 13:00-17:00\nFri 13:00-17:00\nSun 13:00-16:00",
 	blockMinutes: 60,
@@ -69,11 +70,13 @@ export default class BrightClasses extends Plugin {
 	private planText = "";
 	links: CourseLink[] = [];
 	syncing = false;
+	linked = false; // Bright Classes runs only in an Argo-Link vault
 	needsSignIn = false;
 	private status: HTMLElement | null = null;
 
 	async onload() {
 		this.settings = { ...structuredClone(DEFAULTS), ...((await this.loadData()) as Partial<Settings> | null) };
+		this.linked = await hasArgoLink(this.app);
 		this.links = parseLinks(this.settings.links);
 		this.registerView(VIEW, (leaf) => new ClassesView(leaf, this));
 		this.addRibbonIcon("graduation-cap", "Open Bright Classes", () => void this.open());
@@ -83,7 +86,7 @@ export default class BrightClasses extends Plugin {
 		this.status = this.addStatusBarItem();
 		this.status.addClass("mod-clickable");
 		this.status.addEventListener("click", () => void this.open());
-		this.app.workspace.onLayoutReady(() => { void this.reload(); window.setTimeout(() => void this.autoSync(), 20000); });
+		this.app.workspace.onLayoutReady(() => { if (this.linked) void this.reload(); window.setTimeout(() => void this.autoSync(), 20000); });
 		this.registerInterval(window.setInterval(() => void this.autoSync(), 10 * 60 * 1000));
 		const mine = (path: string) => [this.settings.dataPath, this.settings.emailPath, this.settings.scheduleNote, this.settings.planNote].some((x) => path === normalizePath(x));
 		this.registerEvent(this.app.vault.on("modify", (f) => { if (mine(f.path)) void this.reload(); }));
@@ -92,17 +95,25 @@ export default class BrightClasses extends Plugin {
 
 	async saveSettings() { await this.saveData(this.settings); }
 
+	async checkLink() {
+		this.linked = await hasArgoLink(this.app);
+		if (this.linked) await this.reload();
+		else new Notice("Argo-Link isn't set up in this vault yet.");
+		this.redraw();
+	}
+
 	school(): string { return (this.settings.school || this.data?.school || "").replace(/\/+$/, ""); }
 
 	/** Every 10 minutes: sync if it's been longer than the chosen number of hours. */
 	async autoSync() {
-		if (!this.settings.autoSync || !Platform.isDesktopApp || this.syncing || this.needsSignIn || !this.school()) return;
+		if (!this.linked || !this.settings.autoSync || !Platform.isDesktopApp || this.syncing || this.needsSignIn || !this.school()) return;
 		const age = this.data?.synced ? Date.now() - new Date(this.data.synced).getTime() : Infinity;
 		if (age >= this.settings.hours * 3600e3) await this.sync(false);
 	}
 
 	/** Reads Canvas in a hidden page. If Canvas wants a sign-in, a manual sync opens the sign-in window. */
 	async sync(manual: boolean): Promise<boolean> {
+		if (!this.linked) { if (manual) new Notice("Bright Classes needs Argo-Link in this vault."); return false; }
 		if (!Platform.isDesktopApp) { new Notice(`Syncing runs on the desktop app. In Claude Code, say "${SYNC_ASK}".`); return false; }
 		const school = this.school();
 		if (!school) { new Notice("Add your school's Canvas address in Settings → Bright Classes first."); return false; }

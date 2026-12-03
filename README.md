@@ -2,6 +2,8 @@
 
 Your Canvas classes in one Obsidian tab: what's due, your week, grades, class messages, a study plan and a four-year plan, next to your own notes. Sign in to Canvas once and it reads your classes every few hours. It only reads; it never submits or changes anything on Canvas.
 
+
+**Bright Classes is an add-on to [Argo-Link](https://github.com/RobinsonArgo/Argo-Link).** It's a separate download, but it only runs in a vault Argo-Link set up: Argo-Link brings in your classes, chats and documents and gives Claude the skills Bright Classes uses (`/classes`). Install Argo-Link first.
 ## Tabs
 
 | Tab | What it shows |
@@ -21,7 +23,7 @@ Your Canvas classes in one Obsidian tab: what's due, your week, grades, class me
 
 Bright Classes reads two Markdown notes, so you can edit them like any note (or ask Claude to fill them in). The Schedule and 4-year plan tabs have a button that makes each one for you.
 
-**Class schedule** (default `Class Schedule.md`): a table per term, and an Exams table.
+**Class schedule** (default `wiki/Planning/Class Schedule.md`): a table per term, and an Exams table.
 
 ```markdown
 ## Fall 2026
@@ -38,11 +40,11 @@ Bright Classes reads two Markdown notes, so you can edit them like any note (or 
 
 Days are letters (M T W R F, with R or Th for Thursday) or names (Mon/Thu). Times without am/pm from 1 to 7 count as afternoon.
 
-**Four-year plan** (default `Four-Year Plan.md`): a table per term (Course, Name, Units, Status, Counts for) and a `## Requirements` checklist (`- [x] done`, `- [ ] not yet`). Status is done, now, enrolled or planned.
+**Four-year plan** (default `wiki/Planning/Four-Year Plan.md`): a table per term (Course, Name, Units, Status, Counts for) and a `## Requirements` checklist (`- [x] done`, `- [ ] not yet`). Status is done, now, enrolled or planned.
 
 ## Install
 
-Quit Obsidian first; the installer finds your vaults and asks which one.
+Install [Argo-Link](https://github.com/RobinsonArgo/Argo-Link) first. Then quit Obsidian; the installer finds your vaults and asks which one.
 
 **Mac, one line in Terminal:**
 ```

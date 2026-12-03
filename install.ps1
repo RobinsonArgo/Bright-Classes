@@ -36,6 +36,14 @@ if (-not $Vault) {
 if (-not (Test-Path $Vault -PathType Container)) { Write-Host "Couldn't find the vault folder: $Vault"; exit 1 }
 Write-Host "OK  Vault: $Vault"
 
+# Bright Classes is an add-on to Argo-Link: it only runs in a vault Argo-Link set up.
+$Marks = ".claude\scripts\install.json", ".codex\scripts\install.json", ".claude\argo-link.json", ".codex\argo-link.json"
+if (-not ($Marks | Where-Object { Test-Path (Join-Path $Vault $_) })) {
+  Write-Host "Bright Classes works with Argo-Link, and this vault doesn't have it yet."
+  Write-Host "Install Argo-Link first (github.com/RobinsonArgo/Argo-Link), then run this again."
+  exit 1
+}
+
 # 2. Obsidian rewrites its plugin list when it quits, so it has to be closed while we change it
 if (-not $env:BC_YES -and (Get-Process Obsidian -ErrorAction SilentlyContinue)) {
   Write-Host "Obsidian is open. Close it."
