@@ -1,6 +1,6 @@
 # Bright Classes
 
-Your Canvas classes in one Obsidian tab: what's due, your week, grades, class messages, a study plan and a four-year plan, next to your own notes. Sign in to Canvas once and it reads your classes every few hours. It only reads; it never submits or changes anything on Canvas.
+Your Canvas classes in one Obsidian tab: what's due, your week, grades, class messages, a study plan and a four-year plan, next to your own notes. Sign in to Canvas once and it reads your classes every 30 minutes while Obsidian is open. It only reads; it never submits or changes anything on Canvas.
 
 
 **Bright Classes is an add-on to [Argo-Link](https://github.com/RobinsonArgo/Argo-Link).** It's a separate download, but it only runs in a vault Argo-Link set up: Argo-Link brings in your classes, chats and documents and gives Claude the skills Bright Classes uses (`/classes`). Install Argo-Link first.
@@ -65,7 +65,7 @@ By hand: put `main.js`, `manifest.json` and `styles.css` from the [latest releas
 ## First steps
 
 1. Open it from the graduation cap in the ribbon. In **Settings → Bright Classes**, enter your school's Canvas address (like `https://canvas.yourschool.edu`).
-2. Click **Sign in to Canvas** and sign in the way you normally do. It syncs right away, then every 2 hours while Obsidian is open (you can change that).
+2. Click **Sign in to Canvas** and sign in the way you normally do. It syncs right away, then every 30 minutes while Obsidian is open (you can change that).
 3. Under **Your classes**, give each class the name you use and its main note, so notes and schedules match up: `BIO 101 | Bio | Biology 101 | Notes/Biology`. Hide a course with `CHPL 100 | hide`.
 
 ## Privacy

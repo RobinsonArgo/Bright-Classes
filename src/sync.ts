@@ -57,7 +57,7 @@ export class SignInModal extends Modal {
 	onOpen() {
 		this.modalEl.addClass("bc-signin-modal");
 		this.titleEl.setText("Sign in to Canvas");
-		this.contentEl.createEl("p", { cls: "bc-muted", text: "Sign in the way you normally do. Bright Classes keeps this sign-in only inside Obsidian and uses it to read your classes every few hours. It never changes anything on Canvas." });
+		this.contentEl.createEl("p", { cls: "bc-muted", text: "Sign in the way you normally do. Bright Classes keeps this sign-in only inside Obsidian and uses it to read your classes every 30 minutes. It never changes anything on Canvas." });
 		const w = webview(this.contentEl, `${this.school}/`, "bc-web-visible");
 		const row = this.contentEl.createDiv("bc-card-btns");
 		const go = row.createEl("button", { cls: "mod-cta", text: "I'm signed in: sync now" });

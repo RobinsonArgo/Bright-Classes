@@ -29,7 +29,7 @@ interface Settings {
 	links: string;
 	school: string;
 	autoSync: boolean;
-	hours: number;
+	minutes: number;
 	claude: string;
 	tab: string;
 	showDone: boolean;
@@ -54,7 +54,7 @@ const DEFAULTS: Settings = {
 	links: "",
 	school: "",
 	autoSync: true,
-	hours: 2,
+	minutes: 30,
 	claude: "claude",
 	tab: "today",
 	showDone: false,
@@ -87,7 +87,7 @@ export default class BrightClasses extends Plugin {
 		this.status.addClass("mod-clickable");
 		this.status.addEventListener("click", () => void this.open());
 		this.app.workspace.onLayoutReady(() => { if (this.linked) void this.reload(); window.setTimeout(() => void this.autoSync(), 20000); });
-		this.registerInterval(window.setInterval(() => void this.autoSync(), 10 * 60 * 1000));
+		this.registerInterval(window.setInterval(() => void this.autoSync(), 5 * 60 * 1000));
 		const mine = (path: string) => [this.settings.dataPath, this.settings.emailPath, this.settings.scheduleNote, this.settings.planNote].some((x) => path === normalizePath(x));
 		this.registerEvent(this.app.vault.on("modify", (f) => { if (mine(f.path)) void this.reload(); }));
 		this.registerEvent(this.app.vault.on("create", (f) => { if (mine(f.path)) void this.reload(); }));
@@ -104,11 +104,11 @@ export default class BrightClasses extends Plugin {
 
 	school(): string { return (this.settings.school || this.data?.school || "").replace(/\/+$/, ""); }
 
-	/** Every 10 minutes: sync if it's been longer than the chosen number of hours. */
+	/** Every 5 minutes: sync if it's been longer than the chosen number of minutes. */
 	async autoSync() {
 		if (!this.linked || !this.settings.autoSync || !Platform.isDesktopApp || this.syncing || this.needsSignIn || !this.school()) return;
 		const age = this.data?.synced ? Date.now() - new Date(this.data.synced).getTime() : Infinity;
-		if (age >= this.settings.hours * 3600e3) await this.sync(false);
+		if (age >= this.settings.minutes * 60e3) await this.sync(false);
 	}
 
 	/** Reads Canvas in a hidden page. If Canvas wants a sign-in, a manual sync opens the sign-in window. */
@@ -350,8 +350,8 @@ class ClassesSettings extends PluginSettingTab {
 		new Setting(el).setName("Syncing").setHeading();
 		new Setting(el).setName("Canvas address").setDesc("Your school's Canvas, for example https://canvas.yourschool.edu").addText((t) => t.setValue(s.school || p.data?.school || "").setPlaceholder("https://canvas.yourschool.edu").onChange(async (v) => { s.school = v.trim(); await p.saveSettings(); }));
 		new Setting(el).setName("Sign in to Canvas").setDesc("Opens Canvas inside Obsidian so Bright Classes can read your classes. Do it again if syncing asks you to.").addButton((b) => b.setButtonText("Sign in").onClick(() => void p.sync(true)));
-		new Setting(el).setName("Sync on its own").setDesc("While Obsidian is open, read Canvas again when the data is older than the hours below.").addToggle((t) => t.setValue(s.autoSync).onChange(async (v) => { s.autoSync = v; await p.saveSettings(); }));
-		new Setting(el).setName("Hours between syncs").addSlider((sl) => sl.setLimits(1, 12, 1).setValue(s.hours).onChange(async (v) => { s.hours = v; await p.saveSettings(); }));
+		new Setting(el).setName("Sync on its own").setDesc("While Obsidian is open, read Canvas again when the data is older than the minutes below.").addToggle((t) => t.setValue(s.autoSync).onChange(async (v) => { s.autoSync = v; await p.saveSettings(); }));
+		new Setting(el).setName("Minutes between syncs").addSlider((sl) => sl.setLimits(15, 240, 15).setValue(s.minutes).onChange(async (v) => { s.minutes = v; await p.saveSettings(); }));
 		new Setting(el).setName("Data file").setDesc("Where the synced data is saved (Claude's /classes skill writes the same file).").addText((t) => t.setValue(s.dataPath).onChange(async (v) => { s.dataPath = v.trim() || DEFAULTS.dataPath; await p.saveSettings(); await p.reload(); }));
 
 		new Setting(el).setName("Notes").setHeading();

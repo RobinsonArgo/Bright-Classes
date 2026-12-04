@@ -69,7 +69,7 @@ export class ClassesView extends ItemView {
 		const p = this.plugin;
 		const box = body.createDiv("bc-empty");
 		box.createEl("h3", { text: "Connect your classes" });
-		box.createEl("p", { text: "Sign in to Canvas once inside Bright Classes. After that it reads your classes on its own every few hours. It only reads; it never changes anything on Canvas." });
+		box.createEl("p", { text: "Sign in to Canvas once inside Bright Classes. After that it reads your classes on its own every 30 minutes. It only reads; it never changes anything on Canvas." });
 		box.createEl("button", { cls: "mod-cta", text: "Sign in to Canvas" }).addEventListener("click", () => void p.sync(true));
 		box.createEl("p", { cls: "bc-muted", text: 'Using Claude Code? You can also say "Sync my classes" and Claude reads Canvas through your browser.' });
 	}
