@@ -22,6 +22,7 @@ const dayText = (d: Date) => d.toLocaleDateString(undefined, { weekday: "short",
 export class ClassesView extends ItemView {
 	private search = "";
 	private whatIf: Record<string, number> = {};
+	private openBoxes = new Set<string>();
 	private term = "";
 	constructor(leaf: WorkspaceLeaf, private plugin: BrightClasses) { super(leaf); }
 	getViewType() { return VIEW; }
@@ -394,6 +395,12 @@ export class ClassesView extends ItemView {
 		}
 	}
 
+	/** Keeps a fold-out box open or closed the way you left it, even when the view redraws. */
+	private keepOpen(det: HTMLDetailsElement, key: string) {
+		det.open = this.openBoxes.has(key);
+		det.addEventListener("toggle", () => { if (det.open) this.openBoxes.add(key); else this.openBoxes.delete(key); });
+	}
+
 	// ---------- Grades ----------
 
 	private grades(body: HTMLElement, data: CanvasData, courses: Course[]) {
@@ -411,20 +418,26 @@ export class ClassesView extends ItemView {
 				continue;
 			}
 			const weighted = !!c.weighted || groups.some((g) => rules[g.id]?.weight !== undefined);
-			const res = computeGrade(groups, weighted, this.whatIf);
 			const big = h.createDiv("bc-grade");
-			big.setText(res.percent === null ? "Nothing graded yet" : `${res.percent.toFixed(1)}% · ${letter(res.percent)}`);
-			if (Object.keys(this.whatIf).some((k) => groups.some((g) => g.assignments.some((a) => String(a.id) === k)))) big.addClass("is-whatif");
 			if (c.score !== null) h.createDiv({ cls: "bc-muted", text: `Canvas shows ${c.score}%${c.grade ? ` (${c.grade})` : ""}${weighted ? " · weighted by category" : " · total points"}` });
 			const table = card.createDiv("bc-groups");
-			for (const g of res.groups) {
-				const r = table.createDiv("bc-grade-row");
-				r.createSpan({ text: `${g.name}${weighted ? ` · ${g.weight}%` : ""}` });
-				const bar = r.createDiv("bc-bar");
-				bar.createDiv("bc-bar-fill").setCssProps({ width: `${Math.min(g.percent ?? 0, 100)}%` });
-				r.createSpan({ cls: "bc-muted", text: g.percent === null ? "—" : `${g.earned}/${g.possible} · ${g.percent.toFixed(0)}%` });
-			}
+			// Redraws only the grade and the category bars, so pretend scores don't rebuild the boxes you're typing in.
+			const paint = () => {
+				const res = computeGrade(groups, weighted, this.whatIf);
+				big.setText(res.percent === null ? "Nothing graded yet" : `${res.percent.toFixed(1)}% · ${letter(res.percent)}`);
+				big.toggleClass("is-whatif", Object.keys(this.whatIf).some((k) => groups.some((g) => g.assignments.some((a) => String(a.id) === k))));
+				table.empty();
+				for (const g of res.groups) {
+					const r = table.createDiv("bc-grade-row");
+					r.createSpan({ text: `${g.name}${weighted ? ` · ${g.weight}%` : ""}` });
+					const bar = r.createDiv("bc-bar");
+					bar.createDiv("bc-bar-fill").setCssProps({ width: `${Math.min(g.percent ?? 0, 100)}%` });
+					r.createSpan({ cls: "bc-muted", text: g.percent === null ? "—" : `${g.earned}/${g.possible} · ${g.percent.toFixed(0)}%` });
+				}
+			};
+			paint();
 			const sw = card.createEl("details", { cls: "bc-files" });
+			this.keepOpen(sw, `${c.id}:weights`);
 			sw.createEl("summary", { text: weighted ? "Weights and drops" : "Canvas has no weights: add the syllabus's" });
 			sw.createDiv({ cls: "bc-muted", text: "Percent of the grade for each category, and how many of the lowest scores get dropped. Categories the syllabus counts but Canvas doesn't list (like participation) are left out, so the rest scale up to 100%." });
 			for (const g of groups.filter((x) => x.assignments.length)) {
@@ -448,13 +461,14 @@ export class ClassesView extends ItemView {
 			const open: GradeItem[] = groups.flatMap((g) => g.assignments.filter((a) => a.score === null && !a.excused));
 			if (!open.length) continue;
 			const det = card.createEl("details", { cls: "bc-files" });
+			this.keepOpen(det, `${c.id}:whatif`);
 			det.createEl("summary", { text: `What if… and what do I need? · ${open.length} not graded yet` });
 			for (const a of open) {
 				const r = det.createDiv("bc-whatif");
 				r.createSpan({ text: a.name });
 				const inp = r.createEl("input", { type: "number", placeholder: `of ${a.points}` });
 				inp.value = this.whatIf[a.id] !== undefined ? String(this.whatIf[a.id]) : "";
-				inp.addEventListener("change", () => { if (inp.value === "") delete this.whatIf[a.id]; else this.whatIf[a.id] = Number(inp.value); this.draw(); });
+				inp.addEventListener("input", () => { if (inp.value === "") delete this.whatIf[a.id]; else this.whatIf[a.id] = Number(inp.value); paint(); solve(); });
 			}
 			const need = det.createDiv("bc-need");
 			need.createSpan({ text: "To finish with" });
