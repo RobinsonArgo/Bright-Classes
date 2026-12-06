@@ -3,7 +3,7 @@
 Your Canvas classes in one Obsidian tab: what's due, your week, grades, class messages, a study plan and a four-year plan, next to your own notes. Sign in to Canvas once and it reads your classes every 30 minutes while Obsidian is open. It only reads; it never submits or changes anything on Canvas.
 
 
-**Bright Classes is an add-on to [Argo-Link](https://github.com/RobinsonArgo/Argo-Link).** It's a separate download, but it only runs in a vault Argo-Link set up: Argo-Link brings in your classes, chats and documents and gives Claude the skills Bright Classes uses (`/classes`). Install Argo-Link first.
+**Bright Classes is an add-on to [Argo-Link](https://github.com/RobinsonArgo/Argo-Link).** It's a separate download, but it only runs in a vault Argo-Link set up: Argo-Link brings in your classes, chats and documents and gives Claude the skills Bright Classes uses (`/classes`). Install Argo-Link first. Argo-Link's `/setup` also sets your study hours around your class schedule and fills grade weights Canvas lacks from your syllabi; change them any time.
 ## Tabs
 
 | Tab | What it shows |

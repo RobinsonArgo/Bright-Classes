@@ -8,6 +8,7 @@ import { planFrom, scheduleFrom, termFor } from "./planning";
 import { kindOf, makePlan, parseHours, toIcs, type Block, type Task } from "./planner";
 import { SignInModal, syncHidden } from "./sync";
 import { hasArgoLink } from "./argo";
+import { STARTER, newStarter } from "./starter";
 import { ClassesView, VIEW } from "./view";
 const SYNC_ASK = "Sync my classes";
 
@@ -26,6 +27,7 @@ interface Settings {
 	inboxKind: string;
 	rules: Record<string, { weight?: number; drop?: number }>;
 	toolTab: string;
+	starterMade?: string; // when Argo-Link setup's study hours and grade rules were last applied
 	links: string;
 	school: string;
 	autoSync: boolean;
@@ -78,6 +80,7 @@ export default class BrightClasses extends Plugin {
 		this.settings = { ...structuredClone(DEFAULTS), ...((await this.loadData()) as Partial<Settings> | null) };
 		this.linked = await hasArgoLink(this.app);
 		this.links = parseLinks(this.settings.links);
+		await this.applyStarter();
 		this.registerView(VIEW, (leaf) => new ClassesView(leaf, this));
 		this.addRibbonIcon("graduation-cap", "Open Bright Classes", () => void this.open());
 		this.addCommand({ id: "open", name: "Open", callback: () => void this.open() });
@@ -91,9 +94,27 @@ export default class BrightClasses extends Plugin {
 		const mine = (path: string) => [this.settings.dataPath, this.settings.emailPath, this.settings.scheduleNote, this.settings.planNote].some((x) => path === normalizePath(x));
 		this.registerEvent(this.app.vault.on("modify", (f) => { if (mine(f.path)) void this.reload(); }));
 		this.registerEvent(this.app.vault.on("create", (f) => { if (mine(f.path)) void this.reload(); }));
+		const fromSetup = (f: { path: string }) => { if (f.path === STARTER) void this.applyStarter().then(() => this.reload()); };
+		this.registerEvent(this.app.vault.on("create", fromSetup));
+		this.registerEvent(this.app.vault.on("modify", fromSetup));
 	}
 
 	async saveSettings() { await this.saveData(this.settings); }
+
+	/** Study hours, block size and grade rules from Argo-Link setup (raw/Profile/Add-ons.json). Rules the student already set are kept. */
+	async applyStarter() {
+		type Starter = Partial<Pick<Settings, "studyHours" | "blockMinutes" | "maxPerDay" | "rules">>;
+		const st = await newStarter<Starter>(this.app, "classes", this.settings.starterMade);
+		if (!st) return;
+		const q = st.data, s = this.settings;
+		if (q.studyHours?.trim() && parseHours(q.studyHours).size) s.studyHours = q.studyHours.trim();
+		if (q.blockMinutes && q.blockMinutes >= 15) s.blockMinutes = q.blockMinutes;
+		if (q.maxPerDay && q.maxPerDay >= 1) s.maxPerDay = q.maxPerDay;
+		s.rules = { ...(q.rules ?? {}), ...s.rules };
+		s.starterMade = st.made;
+		await this.saveSettings();
+		new Notice("Bright Classes: study hours and grade weights set from your Argo-Link setup.");
+	}
 
 	async checkLink() {
 		this.linked = await hasArgoLink(this.app);
