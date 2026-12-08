@@ -1,0 +1,43 @@
+---
+name: classes
+description: Sync the student's Canvas and school email into the Bright Classes plugin, and set its study hours and grade weights from this vault. Reads courses, assignments, grade categories, announcements, the Canvas inbox, recent files and calendar events from Canvas in the browser (raw/Canvas/canvas.json), and schoolwork email (raw/Canvas/email.json). Use when the student runs {{CMD}}, says "sync my classes", "update Bright Classes", "pull Canvas" or "set up my study hours", or pastes "Sync my classes" from the plugin.
+---
+
+# Sync my classes
+
+Bright Classes (the Obsidian plugin, from github.com/RobinsonArgo/Bright-Classes) shows a data file, and it put this skill here. It syncs itself from Canvas while Obsidian is open; this skill is the backup, through the browser you control, using Canvas's own API with the student's signed-in session. No token, no password.
+
+## Steps
+1. **Where things are.** The data file is the plugin's `dataPath` setting (default `raw/Canvas/canvas.json`; settings are in the vault's `.obsidian/plugins/bright-classes/data.json`: read them, never edit them). The school's Canvas address is its `school` setting, or `About Me.md`. Keep the current file's text to compare in step 6.
+2. **The reader.** Download the plugin's Canvas reader, one async JavaScript function: `curl -fsSL https://raw.githubusercontent.com/RobinsonArgo/Bright-Classes/main/canvas/pull.txt`. It only reads.
+3. **Open Canvas** in a new tab of the browser you control: Claude in Chrome in Claude Code (load `tabs_context_mcp`, `tabs_create_mcp`, `navigate`, `javascript_tool`, `get_page_text` and `tabs_close_mcp` in one ToolSearch call), the Playwright browser in Codex. If it lands on a sign-in page, stop and ask the student to sign in; never type a password.
+4. **Pull.** Run the reader in the page (`javascript_tool`, or Playwright's evaluate), wrapped so it shows its result on the page:
+   `await (async () => { const d = await (<the reader's text>)(); const j = JSON.stringify(d); document.title = "Bright Classes data"; document.body.innerHTML = ""; const pre = document.createElement("pre"); pre.textContent = j; document.body.append(pre); return `ok ${d.courses.length} courses, ${d.assignments.length} assignments, ${j.length} chars`; })()`
+   Anything other than `ok …` is an error: report it. The call's own result is cut short (about 1,000 characters in Chrome), so read the JSON from the page text (`get_page_text` with `max_chars` 200000, or the page's text in Playwright), check it parses, and write it to the data file. Close the tab.
+5. **School email.** If you can read the student's email, search the last 21 days, not sent mail, for class email: instructors, TAs, Canvas notifications and grade notices, registrar and advising. Write the plugin's `emailPath` (default `raw/Canvas/email.json`): `{"synced": <now ISO>, "emails": [{"id", "from", "subject", "date" (ISO), "snippet" (1–2 plain sentences), "course" (short name or null), "action" (one short line if the student needs to do something, else null), "url"}]}`, newest first, at most 25. If you can't read their email, skip this and say so.
+   - **Schoolwork only.** Leave out counseling, health, conduct, housing, money, packages, events and ads, even from the school's domain.
+   - Never list another student's homework as an action for this student.
+6. **Report** in 3–6 lines, compared with the old file: new assignments (course, name, due), newly graded work, anything missing, new announcements (titles), and when it synced. If an email or announcement changes a deadline that To Do has differently, say so.
+
+## Study hours and grade weights (set Bright Classes up for this student)
+Do this when the student asks to set up their study hours or grade weights, and after the first sync if the plugin's `studyHours` setting is empty.
+
+1. Read the class schedule and four-year plan notes, `About Me.md` (job, practice, clubs, when they like to study) and the course notes' syllabus sections.
+2. Work out:
+   - `studyHours`: when they can study, one line per day (`Mon 13:00-17:00`, several ranges a day allowed), around their classes, job and practice. Ask if you can't tell.
+   - `blockMinutes` and `maxPerDay`: how long they study at a stretch and how many blocks a day (60 and 3 unless they said otherwise).
+   - `rules`: grade weights from the syllabi that Canvas lacks, keyed by the assignment group's `id` in the data file: `{"<id>": {"weight": 20, "drop": 1}}`. Only after a sync, and only what a syllabus states.
+3. Write them to `raw/Profile/Add-ons.json`. If the file exists, keep everything else in it and replace only `made` and the `classes` section:
+   ```json
+   {
+     "made": "2027-01-15T14:30",
+     "classes": {"studyHours": "Mon 13:00-17:00\nTue 19:00-22:00", "blockMinutes": 60, "maxPerDay": 3, "rules": {}}
+   }
+   ```
+   `made` is now, to the minute, and must be later than the one already there. Bright Classes reads the file within seconds; grade rules the student already set are kept.
+4. Tell the student what you set and that they can change it on the Study plan tab.
+
+## Rules
+- Read only: never submit, upload, change or mark anything on Canvas, and never send, label, archive or mark email.
+- Follow the AI policy table in the vault's instructions (`CLAUDE.md` or `AGENTS.md`) before offering help with any new assignment.
+- The data stays in the vault.

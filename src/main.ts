@@ -9,6 +9,8 @@ import { kindOf, makePlan, parseHours, toIcs, type Block, type Task } from "./pl
 import { SignInModal, syncHidden } from "./sync";
 import { CLAUDE, assistant, commandFor, hasArgoLink } from "./argo";
 import { STARTER, newStarter } from "./starter";
+import { installSkill } from "./skill";
+import SKILL from "./classes-skill.txt";
 import { ClassesView, VIEW } from "./view";
 const SYNC_ASK = "Sync my classes";
 
@@ -64,6 +66,9 @@ const DEFAULTS: Settings = {
 	ticked: {},
 };
 
+/** Raise this whenever classes-skill.txt changes, so vaults get the new text. */
+const SKILL_VERSION = 1;
+
 export default class BrightClasses extends Plugin {
 	settings: Settings = DEFAULTS;
 	data: CanvasData | null = null;
@@ -81,6 +86,7 @@ export default class BrightClasses extends Plugin {
 		this.settings = { ...structuredClone(DEFAULTS), ...((await this.loadData()) as Partial<Settings> | null) };
 		this.linked = await hasArgoLink(this.app);
 		this.ai = await assistant(this.app);
+		await this.putSkill();
 		this.links = parseLinks(this.settings.links);
 		await this.applyStarter();
 		this.registerView(VIEW, (leaf) => new ClassesView(leaf, this));
@@ -103,7 +109,13 @@ export default class BrightClasses extends Plugin {
 
 	async saveSettings() { await this.saveData(this.settings); }
 
-	/** Study hours, block size and grade rules from Argo-Link setup (raw/Profile/Add-ons.json). Rules the student already set are kept. */
+	/** The classes skill goes into an Argo-Link vault, where its assistant looks for skills. */
+	async putSkill() {
+		if (!this.linked) return;
+		try { await installSkill(this.app, this.ai, SKILL, SKILL_VERSION); } catch (e) { console.error("Bright Classes couldn't write its skill", e); }
+	}
+
+	/** Study hours, block size and grade rules from raw/Profile/Add-ons.json, which the classes skill writes. Rules the student already set are kept. */
 	async applyStarter() {
 		type Starter = Partial<Pick<Settings, "studyHours" | "blockMinutes" | "maxPerDay" | "rules">>;
 		const st = await newStarter<Starter>(this.app, "classes", this.settings.starterMade);
@@ -115,12 +127,13 @@ export default class BrightClasses extends Plugin {
 		s.rules = { ...(q.rules ?? {}), ...s.rules };
 		s.starterMade = st.made;
 		await this.saveSettings();
-		new Notice("Bright Classes: study hours and grade weights set from your Argo-Link setup.");
+		new Notice("Bright Classes: study hours and grade weights set from your vault.");
 	}
 
 	async checkLink() {
 		this.linked = await hasArgoLink(this.app);
 		this.ai = await assistant(this.app);
+		await this.putSkill();
 		if (this.linked) await this.reload();
 		else new Notice("Argo-Link isn't set up in this vault yet.");
 		this.redraw();

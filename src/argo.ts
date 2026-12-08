@@ -13,9 +13,9 @@ export async function hasArgoLink(app: App): Promise<boolean> {
 }
 
 /** The AI assistant this vault is set up for: what to call it, the command that opens it and how its skills are typed. */
-export interface Assistant { name: string; app: string; command: string; skill: string }
-export const CLAUDE: Assistant = { name: "Claude", app: "Claude Code", command: "claude", skill: "/" };
-export const CODEX: Assistant = { name: "Codex", app: "Codex", command: "codex", skill: "$" };
+export interface Assistant { name: string; app: string; command: string; skill: string; skills: string }
+export const CLAUDE: Assistant = { name: "Claude", app: "Claude Code", command: "claude", skill: "/", skills: ".claude/skills" };
+export const CODEX: Assistant = { name: "Codex", app: "Codex", command: "codex", skill: "$", skills: ".agents/skills" };
 
 /** Codex in a vault with a .codex folder and no .claude folder; Claude everywhere else. */
 export async function assistant(app: App): Promise<Assistant> {

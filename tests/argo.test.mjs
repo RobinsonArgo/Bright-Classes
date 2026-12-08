@@ -13,7 +13,8 @@ test("Codex only in a vault with .codex and no .claude", async () => {
 	assert.equal((await a.assistant(app(".claude"))).name, "Claude");
 	assert.equal((await a.assistant(app())).name, "Claude");
 	assert.equal((await a.assistant(app(".claude", ".codex"))).name, "Claude");
-	assert.deepEqual(await a.assistant(app(".codex")), { name: "Codex", app: "Codex", command: "codex", skill: "$" });
+	assert.deepEqual(await a.assistant(app(".codex")), a.CODEX);
+	assert.deepEqual([a.CODEX.command, a.CODEX.skill, a.CODEX.skills], ["codex", "$", ".agents/skills"]);
 });
 
 test("the untouched default command follows the vault; a typed one is kept", () => {
