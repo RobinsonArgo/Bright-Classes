@@ -7,7 +7,7 @@ import {
 import { planFrom, scheduleFrom, termFor } from "./planning";
 import { kindOf, makePlan, parseHours, toIcs, type Block, type Task } from "./planner";
 import { SignInModal, syncHidden } from "./sync";
-import { hasArgoLink } from "./argo";
+import { CLAUDE, assistant, commandFor, hasArgoLink } from "./argo";
 import { STARTER, newStarter } from "./starter";
 import { ClassesView, VIEW } from "./view";
 const SYNC_ASK = "Sync my classes";
@@ -73,12 +73,14 @@ export default class BrightClasses extends Plugin {
 	links: CourseLink[] = [];
 	syncing = false;
 	linked = false; // Bright Classes runs only in an Argo-Link vault
+	ai = CLAUDE; // Codex in a vault set up for Codex
 	needsSignIn = false;
 	private status: HTMLElement | null = null;
 
 	async onload() {
 		this.settings = { ...structuredClone(DEFAULTS), ...((await this.loadData()) as Partial<Settings> | null) };
 		this.linked = await hasArgoLink(this.app);
+		this.ai = await assistant(this.app);
 		this.links = parseLinks(this.settings.links);
 		await this.applyStarter();
 		this.registerView(VIEW, (leaf) => new ClassesView(leaf, this));
@@ -118,6 +120,7 @@ export default class BrightClasses extends Plugin {
 
 	async checkLink() {
 		this.linked = await hasArgoLink(this.app);
+		this.ai = await assistant(this.app);
 		if (this.linked) await this.reload();
 		else new Notice("Argo-Link isn't set up in this vault yet.");
 		this.redraw();
@@ -135,7 +138,7 @@ export default class BrightClasses extends Plugin {
 	/** Reads Canvas in a hidden page. If Canvas wants a sign-in, a manual sync opens the sign-in window. */
 	async sync(manual: boolean): Promise<boolean> {
 		if (!this.linked) { if (manual) new Notice("Bright Classes needs Argo-Link in this vault."); return false; }
-		if (!Platform.isDesktopApp) { new Notice(`Syncing runs on the desktop app. In Claude Code, say "${SYNC_ASK}".`); return false; }
+		if (!Platform.isDesktopApp) { new Notice(`Syncing runs on the desktop app. In ${this.ai.app}, say "${SYNC_ASK}".`); return false; }
 		const school = this.school();
 		if (!school) { new Notice("Add your school's Canvas address in Settings → Bright Classes first."); return false; }
 		if (this.syncing) return false;
@@ -293,7 +296,7 @@ export default class BrightClasses extends Plugin {
 
 	ask(prompt: string) {
 		const a = this.app.vault.adapter;
-		askClaude(a instanceof FileSystemAdapter ? a.getBasePath() : null, prompt, this.settings.claude || "claude");
+		askClaude(a instanceof FileSystemAdapter ? a.getBasePath() : null, prompt, commandFor(this.ai, this.settings.claude), this.ai.app);
 	}
 
 	workPrompt(a: Assignment, c: Course): string {
@@ -373,17 +376,17 @@ class ClassesSettings extends PluginSettingTab {
 		new Setting(el).setName("Sign in to Canvas").setDesc("Opens Canvas inside Obsidian so Bright Classes can read your classes. Do it again if syncing asks you to.").addButton((b) => b.setButtonText("Sign in").onClick(() => void p.sync(true)));
 		new Setting(el).setName("Sync on its own").setDesc("While Obsidian is open, read Canvas again when the data is older than the minutes below.").addToggle((t) => t.setValue(s.autoSync).onChange(async (v) => { s.autoSync = v; await p.saveSettings(); }));
 		new Setting(el).setName("Minutes between syncs").addSlider((sl) => sl.setLimits(15, 240, 15).setValue(s.minutes).onChange(async (v) => { s.minutes = v; await p.saveSettings(); }));
-		new Setting(el).setName("Data file").setDesc("Where the synced data is saved (Claude's /classes skill writes the same file).").addText((t) => t.setValue(s.dataPath).onChange(async (v) => { s.dataPath = v.trim() || DEFAULTS.dataPath; await p.saveSettings(); await p.reload(); }));
+		new Setting(el).setName("Data file").setDesc(`Where the synced data is saved (${p.ai.name}'s ${p.ai.skill}classes skill writes the same file).`).addText((t) => t.setValue(s.dataPath).onChange(async (v) => { s.dataPath = v.trim() || DEFAULTS.dataPath; await p.saveSettings(); await p.reload(); }));
 
 		new Setting(el).setName("Notes").setHeading();
 		new Setting(el).setName("Assignment notes folder").setDesc("New assignment notes go in a folder per class inside this one.").addText((t) => t.setValue(s.assignmentFolder).onChange(async (v) => { s.assignmentFolder = v.trim() || DEFAULTS.assignmentFolder; await p.saveSettings(); }));
 		new Setting(el).setName("Class notes folder").setDesc("Where class notes and new class hub notes go.").addText((t) => t.setValue(s.classFolder).onChange(async (v) => { s.classFolder = v.trim() || DEFAULTS.classFolder; await p.saveSettings(); }));
 		new Setting(el).setName("Class schedule note").setDesc("A table per term (Class, Days, Time, Where) and an Exams table. The Schedule and Today tabs read it.").addText((t) => t.setValue(s.scheduleNote).onChange(async (v) => { s.scheduleNote = v.trim() || DEFAULTS.scheduleNote; await p.saveSettings(); await p.reload(); }));
 		new Setting(el).setName("Four-year plan note").setDesc("A table per term (Course, Name, Units, Status) and a Requirements checklist.").addText((t) => t.setValue(s.planNote).onChange(async (v) => { s.planNote = v.trim() || DEFAULTS.planNote; await p.saveSettings(); await p.reload(); }));
-		new Setting(el).setName("School email file").setDesc("Claude's /classes skill saves class emails here, since Obsidian can't read Gmail.").addText((t) => t.setValue(s.emailPath).onChange(async (v) => { s.emailPath = v.trim() || DEFAULTS.emailPath; await p.saveSettings(); await p.reload(); }));
+		new Setting(el).setName("School email file").setDesc(`${p.ai.name}'s ${p.ai.skill}classes skill saves class emails here, since Obsidian can't read Gmail.`).addText((t) => t.setValue(s.emailPath).onChange(async (v) => { s.emailPath = v.trim() || DEFAULTS.emailPath; await p.saveSettings(); await p.reload(); }));
 		new Setting(el).setName("Study block length (minutes)").addSlider((sl) => sl.setLimits(30, 120, 15).setValue(s.blockMinutes).onChange(async (v) => { s.blockMinutes = v; await p.saveSettings(); }));
 		new Setting(el).setName("Most study blocks a day").addSlider((sl) => sl.setLimits(1, 8, 1).setValue(s.maxPerDay).onChange(async (v) => { s.maxPerDay = v; await p.saveSettings(); }));
-		new Setting(el).setName("Lessons folder").setDesc("Where /teach saves lessons; listed on the Teach me tab.").addText((t) => t.setValue(s.lessonsFolder).onChange(async (v) => { s.lessonsFolder = v.trim() || DEFAULTS.lessonsFolder; await p.saveSettings(); }));
+		new Setting(el).setName("Lessons folder").setDesc(`Where ${p.ai.skill}teach saves lessons; listed on the Teach me tab.`).addText((t) => t.setValue(s.lessonsFolder).onChange(async (v) => { s.lessonsFolder = v.trim() || DEFAULTS.lessonsFolder; await p.saveSettings(); }));
 		new Setting(el).setName("Your classes").setDesc("One per line: course code | the name you use | its main note | extra folders (comma-separated). Or: course code | hide. Notes count for a class if their course property matches, they sit in a folder named for the class or one of its extra folders, or the class name is in their name.")
 			.addTextArea((t) => {
 				t.setValue(s.links).setPlaceholder("ENGL 110 | Writing | Writing Seminar | Notes/Essays\nCHPL 100 | hide").onChange(async (v) => { s.links = v; p.links = parseLinks(v); await p.saveSettings(); p.redraw(); });
@@ -392,8 +395,8 @@ class ClassesSettings extends PluginSettingTab {
 			});
 		if (p.data) el.createEl("p", { cls: "setting-item-description", text: `Course codes in your synced data: ${p.data.courses.map((c) => `${c.code} (${c.name})`).join(", ")}` });
 
-		new Setting(el).setName("Claude").setHeading();
-		new Setting(el).setName("Claude Code command").setDesc("The Do the work, Teach me and Guide me tabs open this in a new terminal in your vault, and copy the request too.").addText((t) => t.setValue(s.claude).onChange(async (v) => { s.claude = v.trim() || "claude"; await p.saveSettings(); }));
+		new Setting(el).setName(p.ai.name).setHeading();
+		new Setting(el).setName(`${p.ai.app} command`).setDesc("The Do the work, Teach me and Guide me tabs open this in a new terminal in your vault, and copy the request too.").addText((t) => t.setValue(commandFor(p.ai, s.claude)).onChange(async (v) => { s.claude = v.trim() || "claude"; await p.saveSettings(); }));
 		new Setting(el).setName("Clear ticked-off items").setDesc("Untick everything you marked done by hand.").addButton((b) => b.setButtonText("Clear").onClick(async () => { s.ticked = {}; await p.saveSettings(); p.redraw(); }));
 	}
 }

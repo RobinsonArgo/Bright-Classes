@@ -35,12 +35,12 @@ export class ClassesView extends ItemView {
 		const el = this.contentEl, p = this.plugin, s = p.settings, data = p.data;
 		const scroll = el.querySelector(".bc-body")?.scrollTop ?? 0;
 		el.empty();
-		if (!p.linked) { showNeedsArgoLink(el, "Bright Classes", () => void p.checkLink()); return; }
+		if (!p.linked) { showNeedsArgoLink(el, "Bright Classes", () => void p.checkLink(), p.ai); return; }
 		const top = el.createDiv("bc-top");
 		top.createSpan({ cls: "bc-brand", text: "BRIGHT CLASSES" });
 		const tabs = top.createDiv("bc-tabs");
 		for (const [id, label] of TABS) {
-			const b = tabs.createEl("button", { cls: "bc-chip", text: label });
+			const b = tabs.createEl("button", { cls: "bc-chip", text: label.replace("Claude", p.ai.name) });
 			b.toggleClass("is-on", s.tab === id);
 			b.addEventListener("click", () => { s.tab = id; void p.saveSettings(); this.draw(); });
 		}
@@ -72,7 +72,7 @@ export class ClassesView extends ItemView {
 		box.createEl("h3", { text: "Connect your classes" });
 		box.createEl("p", { text: "Sign in to Canvas once inside Bright Classes. After that it reads your classes on its own every 30 minutes. It only reads; it never changes anything on Canvas." });
 		box.createEl("button", { cls: "mod-cta", text: "Sign in to Canvas" }).addEventListener("click", () => void p.sync(true));
-		box.createEl("p", { cls: "bc-muted", text: 'Using Claude Code? You can also say "Sync my classes" and Claude reads Canvas through your browser.' });
+		box.createEl("p", { cls: "bc-muted", text: `Using ${p.ai.app}? You can also say "Sync my classes" and ${p.ai.name} reads Canvas through your browser.` });
 	}
 
 	private colored(el: HTMLElement, color: string | null | undefined) { el.setCssProps({ "--bc-color": color ?? "var(--interactive-accent)" }); }
@@ -139,7 +139,7 @@ export class ClassesView extends ItemView {
 		}
 		const st = a.status === "graded" && a.score !== null ? `Graded ${a.score}/${a.points ?? "?"}` : STATUS[a.status];
 		if (st) r.createSpan({ cls: `bc-badge bc-${a.status}`, text: st });
-		if (work) this.button(r, "Start with Claude", () => p.ask(p.workPrompt(a, c)), true);
+		if (work) this.button(r, `Start with ${p.ai.name}`, () => p.ask(p.workPrompt(a, c)), true);
 		this.button(r, note ? "Open note" : "Make note", () => void p.openAssignment(a, c).then(() => this.draw()));
 		this.button(r, "Canvas", () => window.open(a.url));
 	}
@@ -250,7 +250,7 @@ export class ClassesView extends ItemView {
 			box.createEl("h3", { text: "No class schedule yet" });
 			box.createEl("p", { text: `Bright Classes reads your class times from a note (${p.settings.scheduleNote}): a table per term with Class, Days, Time and Where, and an Exams table.` });
 			this.button(box, "Make my schedule note", () => void p.makeScheduleNote(), true);
-			this.button(box, "Ask Claude to fill it in", () => p.ask(`Fill in my class schedule note (${p.settings.scheduleNote}) from my registration, syllabi and calendar: a "## <Term>" table per term with Class | Days | Time | Where | Instructor, and an "## Exams" table with Date | Time | Class | Where. Check each time against an official source.`));
+			this.button(box, `Ask ${p.ai.name} to fill it in`, () => p.ask(`Fill in my class schedule note (${p.settings.scheduleNote}) from my registration, syllabi and calendar: a "## <Term>" table per term with Class | Days | Time | Where | Instructor, and an "## Exams" table with Date | Time | Class | Where. Check each time against an official source.`));
 			return;
 		}
 		const cur = termFor(now);
@@ -509,7 +509,7 @@ export class ClassesView extends ItemView {
 		for (const [k, label] of kinds) this.button(row, label, () => { s.inboxKind = k; void p.saveSettings(); this.draw(); }).toggleClass("is-on", s.inboxKind === k);
 		const all = p.inboxItems(courses);
 		const list = all.filter((i) => s.inboxKind === "all" || (s.inboxKind === "action" ? !!i.action : i.kind === s.inboxKind));
-		if (!p.email) body.createDiv({ cls: "bc-muted bc-hint", text: 'School email comes from Claude: say "Sync my classes" in Claude Code and it adds class emails from Gmail here (Obsidian can\'t read Gmail itself).' });
+		if (!p.email) body.createDiv({ cls: "bc-muted bc-hint", text: `School email comes from ${p.ai.name}: say "Sync my classes" in ${p.ai.app} and it adds class emails from Gmail here (Obsidian can't read Gmail itself).` });
 		else body.createDiv({ cls: "bc-muted bc-hint", text: `School email saved ${agoText(p.email.synced, new Date())}.` });
 		if (!list.length) body.createDiv({ cls: "bc-empty", text: "Nothing here." });
 		for (const i of list) this.inboxRow(body, i);
@@ -562,11 +562,11 @@ export class ClassesView extends ItemView {
 			box.createEl("h3", { text: "No 4-year plan yet" });
 			box.createEl("p", { text: `Bright Classes reads your plan from a note (${p.settings.planNote}): a table per term (Course, Name, Units, Status, Counts for) and a Requirements checklist.` });
 			this.button(box, "Make my plan note", () => void p.makePlanNote(), true);
-			this.button(box, "Ask Claude to build it", () => p.ask(p.planPrompt()));
+			this.button(box, `Ask ${p.ai.name} to build it`, () => p.ask(p.planPrompt()));
 			return;
 		}
 		this.button(row, "Edit the plan", () => void p.openPath(p.settings.planNote));
-		this.button(row, "Ask Claude to check it", () => p.ask(p.planPrompt()));
+		this.button(row, `Ask ${p.ai.name} to check it`, () => p.ask(p.planPrompt()));
 		const total = plan.terms.reduce((n, t) => n + t.units, 0), done = plan.terms.flatMap((t) => t.courses).filter((c) => c.status.startsWith("done")).reduce((n, c) => n + c.units, 0);
 		row.createSpan({ cls: "bc-muted", text: `${done} of ${total} planned units done` });
 		const years = new Map<string, typeof plan.terms>();
@@ -627,10 +627,10 @@ export class ClassesView extends ItemView {
 		const p = this.plugin, s = p.settings, data = p.data;
 		const row = body.createDiv("bc-filter");
 		for (const [id, label] of TOOLS) this.button(row, label, () => { s.toolTab = id; void p.saveSettings(); this.draw(); }).toggleClass("is-on", s.toolTab === id);
-		body.createDiv({ cls: "bc-muted bc-hint", text: "Each one opens Claude Code in a new terminal in your vault with the request ready (and copies it too). Claude checks each class's AI rules first and never submits anything." });
+		body.createDiv({ cls: "bc-muted bc-hint", text: `Each one opens ${p.ai.app} in a new terminal in your vault with the request ready (and copies it too). ${p.ai.name} checks each class's AI rules first and never submits anything.` });
 		const cls = (c: Course | null) => (c ? `${shortName(c, p.links)}: ` : "");
 		if (s.toolTab === "teach") {
-			this.tool(body, courses, { intro: "A lesson: Claude finds where your understanding runs out, plans the shortest path, then teaches with quizzes and problems on paper. It saves the lesson as a note.", label: "What do you want to learn?", placeholder: "e.g. flux integrals, for the final", button: "Teach me", prompt: (c, t) => `/teach ${cls(c)}${t}` });
+			this.tool(body, courses, { intro: `A lesson: ${p.ai.name} finds where your understanding runs out, plans the shortest path, then teaches with quizzes and problems on paper. It saves the lesson as a note.`, label: "What do you want to learn?", placeholder: "e.g. flux integrals, for the final", button: "Teach me", prompt: (c, t) => `${p.ai.skill}teach ${cls(c)}${t}` });
 			const lessons = p.lessons();
 			const sec = this.section(body, `Your lessons · ${lessons.length}`);
 			for (const f of lessons) {
@@ -640,11 +640,11 @@ export class ClassesView extends ItemView {
 				r.addEventListener("click", () => void p.app.workspace.getLeaf("tab").openFile(f));
 			}
 		} else if (s.toolTab === "guide") {
-			this.tool(body, courses, { intro: "Claude walks you through one problem step by step, with the reason for each step, and leaves the last step for you.", label: "The problem: paste it, or say where it is (a page, a PDF in the vault, a textbook number).", placeholder: "e.g. Find the flux of F = <x, y, z> through the sphere of radius 2, outward", button: "Guide me", prompt: (c, t) => `/guide ${cls(c)}${t}` });
+			this.tool(body, courses, { intro: `${p.ai.name} walks you through one problem step by step, with the reason for each step, and leaves the last step for you.`, label: "The problem: paste it, or say where it is (a page, a PDF in the vault, a textbook number).", placeholder: "e.g. Find the flux of F = <x, y, z> through the sphere of radius 2, outward", button: "Guide me", prompt: (c, t) => `${p.ai.skill}guide ${cls(c)}${t}` });
 		} else if (s.toolTab === "quiz") {
-			this.tool(body, courses, { intro: "Claude writes a practice quiz from your class notes, with the answers hidden, and saves it next to your study guides. Missed questions are worth quizzing again in a few days.", label: "What should the quiz cover?", placeholder: "e.g. angular momentum, Ch 11", button: "Quiz me", prompt: (c, t) => `Make me a practice quiz ${c ? `for ${shortName(c, p.links)} ` : ""}on ${t}, from my class notes in this vault: 8 new questions (not my graded problems), mixed multiple choice and short answer, each answer and why hidden in a folded callout. Save it in my study guides folder for that class and link it from the class note.` });
+			this.tool(body, courses, { intro: `${p.ai.name} writes a practice quiz from your class notes, with the answers hidden, and saves it next to your study guides. Missed questions are worth quizzing again in a few days.`, label: "What should the quiz cover?", placeholder: "e.g. angular momentum, Ch 11", button: "Quiz me", prompt: (c, t) => `Make me a practice quiz ${c ? `for ${shortName(c, p.links)} ` : ""}on ${t}, from my class notes in this vault: 8 new questions (not my graded problems), mixed multiple choice and short answer, each answer and why hidden in a folded callout. Save it in my study guides folder for that class and link it from the class note.` });
 		} else if (s.toolTab === "check") {
-			this.tool(body, courses, { intro: "Paste your answer, draft or working. Claude tells you what's right, where it goes wrong and gives a hint, never the answer.", label: "Your work (and the question, if it helps)", placeholder: "Paste your work here", button: "Check my work", prompt: (c, t) => `Check my work ${c ? `for ${shortName(c, p.links)} ` : ""}(first check this class's AI rules; if it bans AI for this work, say so and stop). Tell me what's right, where it goes wrong and give a hint for each mistake, but don't give me the answer:\n\n${t}` });
+			this.tool(body, courses, { intro: `Paste your answer, draft or working. ${p.ai.name} tells you what's right, where it goes wrong and gives a hint, never the answer.`, label: "Your work (and the question, if it helps)", placeholder: "Paste your work here", button: "Check my work", prompt: (c, t) => `Check my work ${c ? `for ${shortName(c, p.links)} ` : ""}(first check this class's AI rules; if it bans AI for this work, say so and stop). Tell me what's right, where it goes wrong and give a hint for each mistake, but don't give me the answer:\n\n${t}` });
 		} else if (s.toolTab === "more") {
 			const sec = this.section(body, "More");
 			const btn = (label: string, text: string, prompt: string) => {
@@ -654,11 +654,11 @@ export class ClassesView extends ItemView {
 				main.createDiv({ cls: "bc-muted", text });
 				this.button(r, "Start", () => p.ask(prompt), true);
 			};
-			btn("Sync classes and school email", "Claude reads Canvas in your browser and saves class emails from Gmail to the Inbox tab.", "/classes");
+			btn("Sync classes and school email", `${p.ai.name} reads Canvas in your browser and saves class emails from Gmail to the Inbox tab.`, `${p.ai.skill}classes`);
 			btn("Process my lectures", "Transcribes new class recordings and adds notes to each class.", "Process my lectures");
 			btn("Make a study guide", "An exam guide from your class notes: what's on it, key ideas, practice with hidden answers.", "Make me a study guide for my next exam, from my class notes and the syllabus; check the exam's date and topics first.");
-			btn("Plan my week", "Claude looks at what's due, your schedule and your calendar, and plans the week.", "Plan my week: what's due, my class schedule, exams and my calendar. Put study time in my free hours and tell me what to start first.");
-			btn("Update my grades", "Claude reads every score and recomputes each class with the syllabus weights.", "Update my grades");
+			btn("Plan my week", `${p.ai.name} looks at what's due, your schedule and your calendar, and plans the week.`, "Plan my week: what's due, my class schedule, exams and my calendar. Put study time in my free hours and tell me what to start first.");
+			btn("Update my grades", `${p.ai.name} reads every score and recomputes each class with the syllabus weights.`, "Update my grades");
 		} else {
 			if (!data) { this.empty(body); return; }
 			this.courseFilter(body, courses);
@@ -668,7 +668,7 @@ export class ClassesView extends ItemView {
 			for (const a of open) this.row(sec, a, data, true);
 			if (!open.length) sec.createDiv({ cls: "bc-muted", text: "Nothing open right now." });
 			const other = this.section(body, "Something else");
-			this.tool(other, courses, { intro: "", label: "What's the work? Paste the instructions, or name the reading, lab or problem set.", placeholder: "e.g. Lab report 9: write the analysis section from my data in the lab note", button: "Start with Claude", prompt: (c, t) => `${c ? `For ${shortName(c, p.links)}: ` : ""}${t}\n\nCheck this class's AI rules first and only do what they allow; never submit anything.` });
+			this.tool(other, courses, { intro: "", label: "What's the work? Paste the instructions, or name the reading, lab or problem set.", placeholder: "e.g. Lab report 9: write the analysis section from my data in the lab note", button: `Start with ${p.ai.name}`, prompt: (c, t) => `${c ? `For ${shortName(c, p.links)}: ` : ""}${t}\n\nCheck this class's AI rules first and only do what they allow; never submit anything.` });
 		}
 	}
 }

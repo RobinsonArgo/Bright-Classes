@@ -12,11 +12,27 @@ export async function hasArgoLink(app: App): Promise<boolean> {
 	return false;
 }
 
+/** The AI assistant this vault is set up for: what to call it, the command that opens it and how its skills are typed. */
+export interface Assistant { name: string; app: string; command: string; skill: string }
+export const CLAUDE: Assistant = { name: "Claude", app: "Claude Code", command: "claude", skill: "/" };
+export const CODEX: Assistant = { name: "Codex", app: "Codex", command: "codex", skill: "$" };
+
+/** Codex in a vault with a .codex folder and no .claude folder; Claude everywhere else. */
+export async function assistant(app: App): Promise<Assistant> {
+	const a = app.vault.adapter;
+	return (await a.exists(".codex")) && !(await a.exists(".claude")) ? CODEX : CLAUDE;
+}
+
+/** The command to open: the student's own if they typed one, else this vault's assistant ("claude" is the untouched default). */
+export function commandFor(ai: Assistant, saved: string): string {
+	return !saved || saved === "claude" ? ai.command : saved;
+}
+
 /** What the view shows instead of itself in a vault without Argo-Link. */
-export function showNeedsArgoLink(el: HTMLElement, name: string, recheck: () => void): void {
+export function showNeedsArgoLink(el: HTMLElement, name: string, recheck: () => void, ai: Assistant): void {
 	const box = el.createDiv("argo-needed");
 	box.createEl("h3", { text: `${name} works with Argo-Link` });
-	box.createEl("p", { text: `${name} is an add-on to Argo-Link, which sets up this vault with Claude and brings in your classes, chats and documents. Install Argo-Link for this vault first, then come back.` });
+	box.createEl("p", { text: `${name} is an add-on to Argo-Link, which sets up this vault with ${ai.name} and brings in your classes, chats and documents. Install Argo-Link for this vault first, then come back.` });
 	const row = box.createDiv("argo-needed-buttons");
 	const get = row.createEl("button", { cls: "mod-cta", text: "Get Argo-Link" });
 	get.addEventListener("click", () => window.open(ARGO_LINK));
